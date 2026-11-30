@@ -27,3 +27,6 @@ dist/
 # The web plan is kept locally, not in the repo
 docs/WEB-PLAN.md
 graphify-out
+
+# Local working files (saved pages, notes), never committed
+/local/
