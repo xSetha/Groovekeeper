@@ -110,8 +110,9 @@ export function splitLine(song: KeyedSong, at: LineAt, caret: number): { song: K
 }
 
 /**
- * Backspace at the start of a line: joins it onto the line above in its section, or removes it if it's
- * an empty first line. A section's only line goes too, which leaves the section empty (its heading alone);
+ * Backspace at the start of a line: joins it onto the line above in its section, or removes it if it has
+ * no lyrics (its chords go with it: joined on, they would land past the line above's lyrics). A section's
+ * only line goes too, which leaves the section empty (its heading alone);
  * the caret goes to the end of the line before it in the song, or the start of the one after (none when the
  * song has no other line). Null when there's nothing to do.
  */
@@ -121,7 +122,7 @@ export function joinWithPrevious(song: KeyedSong, at: LineAt): { song: KeyedSong
   if (!lines || !line) return null;
 
   const previous = lines[at.line - 1];
-  if (previous) {
+  if (previous && line.text.length > 0) {
     const joined = { ...joinLines(previous, line), id: previous.id };
     return {
       song: withLines(song, at.section, (all) =>
@@ -129,7 +130,13 @@ export function joinWithPrevious(song: KeyedSong, at: LineAt): { song: KeyedSong
       focus: { lineId: previous.id, caret: previous.text.length },
     };
   }
-  if (line.text.length > 0 || line.chords.length > 0) return null;
+  if (previous) {
+    return {
+      song: withLines(song, at.section, (all) => all.filter((_, i) => i !== at.line)),
+      focus: { lineId: previous.id, caret: previous.text.length },
+    };
+  }
+  if (line.text.length > 0) return null;
   const caretAfter = (): Focus | null => {
     const next = lines[1];
     if (next) return { lineId: next.id, caret: 0 };

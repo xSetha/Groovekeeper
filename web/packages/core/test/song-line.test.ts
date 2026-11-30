@@ -24,6 +24,14 @@ describe('applyTextChange', () => {
     expect(positions(applyTextChange(line('hello world', [7, 'G']), 5, 4, 0))).toEqual([5]);
   });
 
+  it('leaves the chords where they were when all the lyrics are deleted', () => {
+    expect(positions(applyTextChange(line('hello world', [0, 'C'], [6, 'G'], [9, 'D']), 0, 11, 0))).toEqual([0, 6, 9]);
+  });
+
+  it('leaves the chords where they were when the lyrics are deleted to the end', () => {
+    expect(positions(applyTextChange(line('hello world', [0, 'C'], [7, 'G']), 5, 6, 0))).toEqual([0, 7]);
+  });
+
   it('leaves chords past the text in their column', () => {
     expect(positions(applyTextChange(line('', [0, 'Dm'], [4, 'Gm']), 0, 0, 3))).toEqual([0, 4]);
   });

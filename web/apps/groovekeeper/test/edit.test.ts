@@ -54,6 +54,18 @@ describe('editing a song', () => {
     expect(joinWithPrevious(SONG, verse(0))).toBeNull();
   });
 
+  it('removes a line with chords and no lyrics, chords and all', () => {
+    const song = withIds(parseSongText('[Verse]\nla\nG     D\n'));
+    const result = joinWithPrevious(song, verse(1))!;
+    expect(text(result.song)).toEqual([['la']]);
+    expect(chords(lineAt(result.song, verse(0)))).toEqual([]);
+    expect(result.focus).toEqual({ lineId: lineAt(song, verse(0))!.id, caret: 2 });
+
+    const first = withIds(parseSongText('[Verse]\nla\n'));
+    first.sections[0]!.lines.unshift({ id: 'chords', text: '', chords: [{ id: 'g', position: 0, name: 'G' }] });
+    expect(text(joinWithPrevious(first, verse(0))!.song)).toEqual([['la']]);
+  });
+
   it('removes a section\'s only empty line, leaving the section empty, with the caret on the line before', () => {
     const song = withIds(parseSongText('[Verse]\nla la\n\n[Chorus]\n\n'));
     expect(song.sections[1]!.lines).toHaveLength(1);

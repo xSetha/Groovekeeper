@@ -8,17 +8,19 @@ const moved = <C extends ChordPlacement>(chord: C, position: number): C => ({ ..
  * The line's chords moved for a text edit at `offset` (`removed` characters replaced by `added`), so they
  * stay attached to their letters. Takes the line from before the edit; the text is not changed. Chords
  * past the end of the text are not over a letter, so they keep their column (typing lyrics under a
- * chord-only line doesn't push them).
+ * chord-only line doesn't push them). Chords over letters deleted up to the end of the text keep their
+ * column too, past the end now: deleting a line's lyrics leaves its chords where they were.
  */
 export function applyTextChange<C extends ChordPlacement>(
   line: SongLine<C>, offset: number, removed: number, added: number,
 ): SongLine<C> {
+  const toEnd = offset + removed >= line.text.length;
   return {
     ...line,
     chords: line.chords.map((chord) => {
       if (chord.position >= line.text.length) return chord;
       if (chord.position >= offset + removed) return moved(chord, chord.position + added - removed);
-      if (chord.position > offset) return moved(chord, offset);
+      if (chord.position > offset && !toEnd) return moved(chord, offset);
       return chord;
     }),
   };
