@@ -2,7 +2,8 @@
 // mouse drag leaves the line it started in, the editor takes over and selects the lyrics in between; Delete
 // or Backspace deletes them, and any other key or click ends the selection.
 import { useEffect, type PointerEvent as ReactPointerEvent } from 'react';
-import { deleteRange, findLine, lineAt, rangeBetween, type TextPosition } from './edit';
+import { toast } from '../toasts';
+import { deleteRange, findLine, lineAt, rangeBetween, rangeText, type TextPosition } from './edit';
 import type { EditorStore } from './store';
 
 // Dragging this close to the top or bottom of the song's view scrolls it, this far for each move.
@@ -76,7 +77,10 @@ function positionAt(store: EditorStore, sections: HTMLElement, x: number, y: num
   return box && lineId ? positionIn(store, box, lineId, x, charWidth) : null;
 }
 
-/** While lyrics are selected across lines: Delete or Backspace deletes them, and any other key or a click ends it. */
+/**
+ * While lyrics are selected across lines: Delete or Backspace deletes them, Ctrl+C or Ctrl+X copies or cuts them
+ * with their chords, and any other key or a click ends it.
+ */
 export function useSelectionKeys(store: EditorStore): void {
   useEffect(() => {
     // Ahead of the text boxes, which would delete only in their own line.
@@ -88,6 +92,10 @@ export function useSelectionKeys(store: EditorStore): void {
         event.stopPropagation();
         editAndFocus((song) => deleteRange(song, selection));
         setSelection(null);
+      } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && ['c', 'x'].includes(event.key.toLowerCase())) {
+        event.preventDefault();
+        event.stopPropagation();
+        void copySelection(store, event.key.toLowerCase() === 'x');
       } else if (!['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) {
         setSelection(null);
       }
@@ -100,4 +108,20 @@ export function useSelectionKeys(store: EditorStore): void {
       window.removeEventListener('pointerdown', onPress, { capture: true });
     };
   }, [store]);
+}
+
+/** Puts the selection, chords included, on the clipboard; a cut then deletes it. */
+async function copySelection(store: EditorStore, cut: boolean): Promise<void> {
+  const { song, selection } = store.getState();
+  const text = selection && rangeText(song, selection);
+  if (!selection || !text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    toast('error', "Couldn't copy", 'The browser didn\'t let Groovekeeper use the clipboard. Try again.');
+    return;
+  }
+  if (!cut) return;
+  store.getState().editAndFocus((current) => deleteRange(current, selection));
+  store.getState().setSelection(null);
 }

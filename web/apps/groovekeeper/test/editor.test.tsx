@@ -212,6 +212,34 @@ describe('the editor', () => {
     expect(chorus.getByRole('button', { name: 'G' }).parentElement?.style.left).toBe('8ch');
   });
 
+  it('copies and cuts lyrics with their chords', async () => {
+    const user = userEvent.setup();
+    const [first] = await openSong();
+    const box = first as HTMLInputElement;
+    await user.click(box);
+
+    box.setSelectionRange(0, 13);
+    expect((await user.copy())?.getData('text/plain')).toBe('G          C\nAmazing grace');
+
+    box.setSelectionRange(8, 13);
+    expect((await user.cut())?.getData('text/plain')).toBe('   C\ngrace');
+    expect(box).toHaveValue('Amazing ');
+    expect(sheet().queryByRole('button', { name: 'C' })).not.toBeInTheDocument();
+  });
+
+  it('pastes chords on Ctrl+Shift+V onto lines that keep their lyrics', async () => {
+    const user = userEvent.setup();
+    const [, second] = await openSong();
+    await user.click(second!);
+
+    fireEvent.keyDown(second!, { key: 'V', ctrlKey: true, shiftKey: true });
+    await user.paste('Em   D\nold words');
+
+    expect(second).toHaveValue('how sweet');
+    expect(sheet().getByRole('button', { name: 'Em' }).parentElement?.style.left).toBe('0ch');
+    expect(sheet().getByRole('button', { name: 'D' }).parentElement?.style.left).toBe('5ch');
+  });
+
   it('edits the title, artist and key', async () => {
     const user = userEvent.setup();
     await openSong();

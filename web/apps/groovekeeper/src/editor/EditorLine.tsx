@@ -4,7 +4,8 @@ import {
 import { showChord, toSolfege } from '@groovekeeper/core';
 import { trackDrag } from '../components/drag';
 import {
-  editText, joinWithPrevious, moveChord, neighbourLine, partInRange, pasteLines, removeChord, setChord, splitLine,
+  chordsIn, copyText, cutPart, editText, joinWithPrevious, moveChord, neighbourLine, partInRange, pasteChords, pasteLines,
+  removeChord, setChord, splitLine,
 } from './edit';
 import { EDITOR_TEXT, useSetting } from '../settings';
 import { useEditor, useEditorStore } from './store';
@@ -48,6 +49,8 @@ export const EditorLine = memo(function EditorLine({ section, line: lineIndex, l
   const [typing, setTyping] = useState<{ column: number; name: string; refused: boolean } | null>(null);
   // Whether the box is open, read when it loses focus: closing it (Enter, Esc) also takes its focus away.
   const boxOpen = useRef(false);
+  // Ctrl+Shift+V was pressed: the paste it starts puts the copied chords on this line and the ones below.
+  const pastingChords = useRef(false);
 
   useLayoutEffect(() => {
     if (!focus) return;
@@ -77,8 +80,25 @@ export const EditorLine = memo(function EditorLine({ section, line: lineIndex, l
     edit((s) => editText(s, at, text, caret), { merge: `type:${lineId}`, endStep: typedSpace });
   }
 
+  // Copying lyrics takes the chords above them too, as chords over lyrics, so pasting brings them back.
+  function onCopy(event: ClipboardEvent<HTMLInputElement>, cut: boolean) {
+    const box = event.currentTarget;
+    const start = box.selectionStart ?? 0;
+    const end = box.selectionEnd ?? start;
+    if (!line || end <= start || chordsIn(line, start, end).length === 0) return; // just lyrics: the text box copies them
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', copyText(line, start, end));
+    if (cut) editAndFocus((s) => cutPart(s, at, start, end));
+  }
+
   function onPaste(event: ClipboardEvent<HTMLInputElement>) {
     const text = event.clipboardData.getData('text/plain');
+    if (pastingChords.current) {
+      pastingChords.current = false;
+      event.preventDefault();
+      edit((s) => pasteChords(s, at, text) ?? s);
+      return;
+    }
     if (!text.includes('\n')) return; // one line: the text box pastes it as usual
     event.preventDefault();
     const box = event.currentTarget;
@@ -92,6 +112,8 @@ export const EditorLine = memo(function EditorLine({ section, line: lineIndex, l
     const input = event.currentTarget;
     const start = input.selectionStart ?? 0;
     const end = input.selectionEnd ?? start;
+    // The browser pastes on Ctrl+Shift+V (as plain text), so the paste event that follows does the rest.
+    pastingChords.current = (event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'v';
     if (event.key === 'Enter') {
       event.preventDefault();
       if (end > start) onText(input.value.slice(0, start) + input.value.slice(end), start);
@@ -304,6 +326,8 @@ export const EditorLine = memo(function EditorLine({ section, line: lineIndex, l
         onChange={(event) => onText(event.target.value, event.target.selectionStart ?? event.target.value.length)}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
+        onCopy={(event) => onCopy(event, false)}
+        onCut={(event) => onCopy(event, true)}
       />
     </div>
   );

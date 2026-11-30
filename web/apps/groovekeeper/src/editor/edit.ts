@@ -1,6 +1,7 @@
 // Edits to a song in the editor. Each returns a new song and leaves the old one as it was.
 import {
-  applyTextChange, isChordLine, joinLines, normalizeChord, splitAt, textChange, type ChordPlacement, type Song,
+  applyTextChange, chordLine, isChordLine, joinLines, normalizeChord, splitAt, textChange, type ChordPlacement, type Song,
+  type SongLine,
 } from '@groovekeeper/core';
 import type { SongNote } from '../library/db';
 import { newId as newNoteId } from '../library/ids';
@@ -455,6 +456,93 @@ export function pasteLines(song: KeyedSong, at: LineAt, caret: number, text: str
     : sections;
 
   return { song: { ...song, sections: kept }, focus: { lineId: last.id, caret: last.text.length } };
+}
+
+// ---- Copying with chords ----
+
+/**
+ * The chords above the lyrics from `start` to `end`; when the part reaches the end of the lyrics, the chords
+ * past them count too (a chord-only line has no lyrics under its chords).
+ */
+export function chordsIn<C extends ChordPlacement>(line: SongLine<C>, start: number, end: number): C[] {
+  const from = Math.min(Math.max(start, 0), line.text.length);
+  const to = Math.min(Math.max(end, from), line.text.length);
+  const toEnd = to === line.text.length;
+  return line.chords.filter((c) => c.position >= from && (toEnd || c.position < to));
+}
+
+/**
+ * The lyrics from `start` to `end` with their chords on a row above, as in a song's text, so pasting brings
+ * the chords back; just the lyrics when there are no chords over them.
+ */
+export function copyText(line: SongLine, start: number, end: number): string {
+  const from = Math.min(Math.max(start, 0), line.text.length);
+  const to = Math.min(Math.max(end, from), line.text.length);
+  const part: SongLine = {
+    text: line.text.slice(from, to),
+    chords: chordsIn(line, from, to).map((c) => ({ position: c.position - from, name: c.name })),
+  };
+  if (part.chords.length === 0) return part.text;
+  const chords = chordLine(part);
+  return part.text.length === 0 ? chords : `${chords}\n${part.text}`;
+}
+
+/**
+ * The range's lyrics and chords as text (see {@link copyText}), with a "[Name]" row where it enters another
+ * section; null if a line of it is gone.
+ */
+export function rangeText(song: KeyedSong, range: TextRange): string | null {
+  const lines = song.sections.flatMap((section) => section.lines.map((line) => ({ section, line })));
+  const first = lines.findIndex((l) => l.line.id === range.start.lineId);
+  const last = lines.findIndex((l) => l.line.id === range.end.lineId);
+  if (first < 0 || last < 0) return null;
+  const rows: string[] = [];
+  for (let i = first; i <= last; i++) {
+    const { section, line } = lines[i]!;
+    if (i > first && section !== lines[i - 1]!.section) rows.push(`[${section.name}]`);
+    rows.push(copyText(line, i === first ? range.start.index : 0, i === last ? range.end.index : line.text.length));
+  }
+  return rows.join('\n');
+}
+
+/** Cutting part of a line: the lyrics from `start` to `end` go, with the chords over them. */
+export function cutPart(song: KeyedSong, at: LineAt, start: number, end: number): { song: KeyedSong; focus: Focus } | null {
+  const line = lineAt(song, at);
+  if (!line || end <= start) return null;
+  const cut = new Set(chordsIn(line, start, end));
+  const kept = { ...line, chords: line.chords.filter((c) => !cut.has(c)) };
+  const removed = Math.min(end, line.text.length) - start;
+  return {
+    song: withLine(song, at, () => ({
+      ...kept,
+      chords: applyTextChange(kept, start, removed, 0).chords,
+      text: line.text.slice(0, start) + line.text.slice(start + removed),
+    })),
+    focus: { lineId: line.id, caret: start },
+  };
+}
+
+/**
+ * The chords of copied lines (chords over lyrics) put on the line at `at` and the lines after it, one copied
+ * line each, in place of their own chords; their lyrics stay. Null when the text has no chords.
+ */
+export function pasteChords(song: KeyedSong, at: LineAt, text: string): KeyedSong | null {
+  const scratch: KeyedSong = { ...song, sections: [{ id: newId(), name: '', repeat: false, lines: [emptyLine()] }] };
+  const copied = pasteLines(scratch, { section: 0, line: 0 }, 0, text)?.song.sections.flatMap((s) => s.lines) ?? [];
+  const order = song.sections.flatMap((s) => s.lines.map((l) => l.id));
+  const from = order.indexOf(lineAt(song, at)?.id ?? '');
+  if (from < 0 || !copied.some((l) => l.chords.length > 0)) return null;
+  const chordsFor = new Map(copied.slice(0, order.length - from).map((l, i) => [order[from + i]!, l.chords]));
+  return {
+    ...song,
+    sections: song.sections.map((section) => ({
+      ...section,
+      lines: section.lines.map((line) => {
+        const chords = chordsFor.get(line.id);
+        return chords ? { ...line, chords: chords.map((c) => ({ ...c, id: newId() })) } : line;
+      }),
+    })),
+  };
 }
 
 /** The chords of the song, each once, in the order they first appear. */

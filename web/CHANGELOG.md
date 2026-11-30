@@ -7,6 +7,12 @@ in [CHANGELOG.md](../CHANGELOG.md).
 
 ## 2026-11-30
 
+### Added
+- Copying lyrics (Ctrl+C or Ctrl+X, in one line or selected across lines, or your phone's Copy) takes
+  the chords above them too, chord-only lines included, and pasting puts them back. On a computer,
+  Ctrl+Shift+V puts copied chords on the line with the caret and the lines below it, keeping their
+  lyrics: handy for a second verse.
+
 ### Fixed
 - Deleting a line's lyrics (or the end of them) no longer piles their chords up at the start of the
   line: the chords stay where they were. Backspace on a line with chords and no lyrics now deletes

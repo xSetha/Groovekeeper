@@ -1,8 +1,9 @@
 import { createTemplate, parseSongText } from '@groovekeeper/core';
 import { describe, expect, it } from 'vitest';
 import {
-  addLine, addSection, chordsInSong, deleteRange, deleteSection, duplicateSection, editText, findLine, joinWithPrevious, lineAt,
-  moveChord, moveSection, moveSectionTo, neighbourLine, partInRange, pasteLines, placeChord, rangeBetween, removeChord, renameSection,
+  addLine, addSection, chordsInSong, copyText, cutPart, deleteRange, deleteSection, duplicateSection, editText, findLine, joinWithPrevious, lineAt,
+  moveChord, moveSection, moveSectionTo, neighbourLine, partInRange, pasteChords, pasteLines, placeChord, rangeBetween, rangeText,
+  removeChord, renameSection,
   repeatSection, sectionsInRange, setChord, splitLine,
   withIds, type KeyedLine, type KeyedSong,
 } from '../src/editor/edit';
@@ -78,6 +79,51 @@ describe('editing a song', () => {
     expect(joinWithPrevious(first, verse(0))!.focus).toEqual({ lineId: lineAt(first, { section: 1, line: 0 })!.id, caret: 0 });
     const only = withIds(parseSongText('[Intro]\n\n'));
     expect(joinWithPrevious(only, verse(0))).toMatchObject({ focus: null });
+  });
+
+  it('copies lyrics with the chords above them, shifted to the start', () => {
+    const line = { text: 'hello world', chords: [{ position: 0, name: 'G' }, { position: 6, name: 'Em' }, { position: 9, name: 'C' }] };
+    expect(copyText(line, 6, 11)).toBe('Em C\nworld');
+    expect(copyText(line, 0, 5)).toBe('G\nhello');
+    expect(copyText({ text: 'hello world', chords: [{ position: 0, name: 'G' }] }, 6, 11)).toBe('world');
+  });
+
+  it('copies the chords past the lyrics when the copy reaches their end, and a chord-only line as its chord row', () => {
+    const chords = [{ position: 0, name: 'G' }, { position: 6, name: 'D' }];
+    expect(copyText({ text: 'hi', chords }, 0, 2)).toBe('G     D\nhi');
+    expect(copyText({ text: '', chords }, 0, 0)).toBe('G     D');
+  });
+
+  it('copies a selection across lines with chord-only lines and headings', () => {
+    const song = withIds(parseSongText('[Verse]\nG   C\n    D\none two\n\n[Chorus]\n   Em\nla la\n'));
+    const id = (section: number, line: number) => lineAt(song, { section, line })!.id;
+    const range = rangeBetween(song, { lineId: id(0, 0), index: 0 }, { lineId: id(1, 0), index: 2 })!;
+    expect(rangeText(song, range)).toBe('G   C\n    D\none two\n[Chorus]\nla');
+  });
+
+  it('pastes copied lines back with their chords', () => {
+    const song = withIds(parseSongText('[Verse]\n    D\none two\n\n[Chorus]\n\n'));
+    const copied = copyText(lineAt(song, verse(0))!, 0, 7);
+    const pasted = pasteLines(song, { section: 1, line: 0 }, 0, copied)!.song;
+    expect(text(pasted)[1]).toEqual(['one two']);
+    expect(chords(lineAt(pasted, { section: 1, line: 0 }))).toEqual([{ position: 4, name: 'D' }]);
+  });
+
+  it('cuts lyrics with the chords over them', () => {
+    const { song, focus } = cutPart(SONG, verse(0), 8, 13)!;
+    expect(text(song)[0]).toEqual(['Amazing ', 'how sweet']);
+    expect(chords(lineAt(song, verse(0)))).toEqual([{ position: 0, name: 'G' }]);
+    expect(focus).toEqual({ lineId: lineAt(SONG, verse(0))!.id, caret: 8 });
+  });
+
+  it('pastes chords onto the line and the ones below, keeping their lyrics', () => {
+    const song = withIds(parseSongText('[Verse 2]\nnew words\nA\nmore words\nB\nlast\n'));
+    const pasted = pasteChords(song, verse(0), 'G   C\nold words\nold lyrics')!;
+    expect(text(pasted)).toEqual([['new words', 'more words', 'last']]);
+    expect(chords(lineAt(pasted, verse(0)))).toEqual([{ position: 0, name: 'G' }, { position: 4, name: 'C' }]);
+    expect(chords(lineAt(pasted, verse(1)))).toEqual([]);
+    expect(chords(lineAt(pasted, verse(2)))).toEqual([{ position: 0, name: 'B' }]);
+    expect(pasteChords(song, verse(0), 'just words')).toBeNull();
   });
 
   it('moves between lines across sections', () => {
