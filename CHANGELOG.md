@@ -6,6 +6,12 @@ version's section here becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+### Added
+- Import from Web reads Chordify's chord grid: open the song's page and press Import, and you get the
+  chord changes in order, with the title and artist. A loop of chords played again and again is
+  written once, with how many times it plays under it (`×8`), and the chords between loops go up to
+  eight to a line. Chords without lyrics selected on other sites come in the same way.
+
 ### Fixed
 - Deleting a line's lyrics (or the end of them) no longer piles their chords up at the start of the
   line: the chords stay where they were. Backspace on a line with chords and no lyrics now deletes

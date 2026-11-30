@@ -62,7 +62,9 @@ The installer isn't code-signed yet, so Windows may warn that it "protected your
 - File → Import from Web… (Ctrl+I) opens a built-in browser. Search for a song, open its chord
   page, select the chords and lyrics (or nothing, to take the page's chord sheet), and press
   Import. The song opens as a new tab with its sections and chords; title and artist are
-  guessed from the page title.
+  guessed from the page title. On Chordify, press Import without selecting anything: its chord
+  grid comes in as the chord changes in order, each repeated loop written once with how many
+  times it plays (`×8`). Chords without lyrics selected on other sites come in the same way.
 - The app never searches or downloads songs on its own. Songs on chord sites are usually
   copyrighted: import them for your own use, and check the site's terms before sharing.
 - Needs the Microsoft Edge WebView2 Runtime, which comes with Windows 11 and most Windows 10 PCs.

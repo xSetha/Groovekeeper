@@ -16,7 +16,8 @@ namespace SongCreator.Views
     {
         private const string StartPage = "https://duckduckgo.com/";
 
-        // The selected text, or else the page's largest <pre> block (where most chord sites put the chord sheet).
+        // The selected text, or else the page's largest <pre> block (where most chord sites put the chord sheet);
+        // and a chord grid's beats, for pages whose chords can't be selected (Chordify: one element per beat).
         private const string ReadSongScript = """
             (() => {
                 let text = window.getSelection().toString();
@@ -25,7 +26,8 @@ namespace SongCreator.Views
                         if (pre.innerText.length > text.length) text = pre.innerText;
                     }
                 }
-                return { text: text, title: document.title };
+                const grid = [...document.querySelectorAll('#chords .chord[data-handle]')].map(beat => beat.dataset.handle);
+                return { text: text, title: document.title, grid: grid };
             })()
             """;
 
@@ -100,7 +102,11 @@ namespace SongCreator.Views
             using var result = JsonDocument.Parse(await Browser.ExecuteScriptAsync(ReadSongScript));
             string text = result.RootElement.GetProperty("text").GetString() ?? "";
             string title = result.RootElement.GetProperty("title").GetString() ?? "";
-            if (ViewModel.Import(text, title))
+            var grid = result.RootElement.GetProperty("grid").EnumerateArray().Select(beat => beat.GetString() ?? "").ToList();
+            bool imported = text.Trim().Length == 0 && grid.Count > 0
+                ? ViewModel.ImportChordGrid(grid, title)
+                : ViewModel.Import(text, title);
+            if (imported)
                 DialogResult = true;
         }
     }
