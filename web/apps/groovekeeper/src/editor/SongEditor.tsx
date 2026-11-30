@@ -34,10 +34,15 @@ interface Props {
   notes?: SongNote[];
   /** A song just made with New song: if it's left without anything in it, it's removed again. */
   isNew?: boolean;
+  /**
+   * On a phone: where Done goes once the song is saved (its reading view). The editor is then only for
+   * editing: files and PDFs are made on a bigger screen.
+   */
+  doneTo?: string;
 }
 
 /** The song editor: lyrics with their chord rows, and the song's toolbar. Saves as you go. */
-export function SongEditor({ id, initial, notes = [], isNew = false }: Props) {
+export function SongEditor({ id, initial, notes = [], isNew = false, doneTo }: Props) {
   // The song as stored, so the editor shows what the PDF and the other devices get (New song stores the template).
   const [store] = useState(() => createEditorStore(withIds(initial, notes)));
   const save = useAutosave(id, store, isNew);
@@ -48,7 +53,12 @@ export function SongEditor({ id, initial, notes = [], isNew = false }: Props) {
 
   return (
     <EditorContext value={store}>
-      <Toolbar id={id} onDelete={save.cancel} onDeleteFailed={save.resume} />
+      <Toolbar
+        id={id}
+        onDelete={save.cancel}
+        onDeleteFailed={save.resume}
+        done={doneTo === undefined ? undefined : { to: doneTo, isNew, save: save.flush }}
+      />
       <EditorBody />
     </EditorContext>
   );
@@ -204,8 +214,15 @@ function DropLine() {
   );
 }
 
-function Toolbar(props: { id: string; onDelete: () => void; onDeleteFailed: () => void }) {
-  const { id, onDelete, onDeleteFailed } = props;
+/** Done, on a phone: saves the song, then goes to `to`; a new song left empty goes (and is removed) instead. */
+interface Done {
+  to: string;
+  isNew: boolean;
+  save: () => Promise<boolean>;
+}
+
+function Toolbar(props: { id: string; onDelete: () => void; onDeleteFailed: () => void; done?: Done }) {
+  const { id, onDelete, onDeleteFailed, done } = props;
   const store = useEditorStore();
   const navigate = useNavigate();
   const newSong = useNewSong();
@@ -227,13 +244,32 @@ function Toolbar(props: { id: string; onDelete: () => void; onDeleteFailed: () =
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-toolbar px-4 py-1.5 text-sm">
-      <Link to="/" className="py-1.5 text-muted hover:text-fg lg:hidden">
-        ← Library
-      </Link>
-      {/* Beside the library panel on a wide screen; here where the panel is hidden. */}
-      <span className="lg:hidden">
-        <ToolButton onClick={newSong}>New song</ToolButton>
-      </span>
+      {done ? (
+        <button
+          type="button"
+          className="min-h-11 rounded bg-accent-fill px-3 font-semibold text-on-accent"
+          onClick={() => {
+            if (done.isNew && !hasContent(store.getState().song)) {
+              navigate('/');
+              return;
+            }
+            // Only once it's saved: the reading view reads the song from the library.
+            void done.save().then((saved) => saved && navigate(done.to));
+          }}
+        >
+          Done
+        </button>
+      ) : (
+        <>
+          <Link to="/" className="py-1.5 text-muted hover:text-fg lg:hidden">
+            ← Library
+          </Link>
+          {/* Beside the library panel on a wide screen; here where the panel is hidden. */}
+          <span className="lg:hidden">
+            <ToolButton onClick={newSong}>New song</ToolButton>
+          </span>
+        </>
+      )}
       <span className="flex items-center gap-1">
         <ToolButton disabled={!canUndo} onClick={undo}>Undo</ToolButton>
         <ToolButton disabled={!canRedo} onClick={redo}>Redo</ToolButton>
@@ -263,33 +299,37 @@ function Toolbar(props: { id: string; onDelete: () => void; onDeleteFailed: () =
         </select>
       </label>
       <span className="ml-auto flex items-center gap-1">
-        <IconButton
-          label="Save as file"
-          menuOpen={fileMenu !== null}
-          onClick={(button) => {
-            if (fileMenu) {
-              setFileMenu(null);
-              return;
-            }
-            const box = button.getBoundingClientRect();
-            setFileMenu({
-              opener: button,
-              x: box.left,
-              y: box.bottom + 4,
-              items: [
-                { label: 'Save as .txt', onSelect: () => saveFile('text') },
-                { label: 'Save as ChordPro', onSelect: () => saveFile('chordpro') },
-              ],
-            });
-          }}
-        >
-          {/* An arrow down into a tray: a file to keep. */}
-          <ToolIcon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-        </IconButton>
-        <IconButton label="Export PDF" onClick={() => navigate(`/pdf?song=${id}`)}>
-          {/* A printed page. */}
-          <ToolIcon d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6" />
-        </IconButton>
+        {done ? null : (
+          <>
+            <IconButton
+              label="Save as file"
+              menuOpen={fileMenu !== null}
+              onClick={(button) => {
+                if (fileMenu) {
+                  setFileMenu(null);
+                  return;
+                }
+                const box = button.getBoundingClientRect();
+                setFileMenu({
+                  opener: button,
+                  x: box.left,
+                  y: box.bottom + 4,
+                  items: [
+                    { label: 'Save as .txt', onSelect: () => saveFile('text') },
+                    { label: 'Save as ChordPro', onSelect: () => saveFile('chordpro') },
+                  ],
+                });
+              }}
+            >
+              {/* An arrow down into a tray: a file to keep. */}
+              <ToolIcon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            </IconButton>
+            <IconButton label="Export PDF" onClick={() => navigate(`/pdf?song=${id}`)}>
+              {/* A printed page. */}
+              <ToolIcon d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6" />
+            </IconButton>
+          </>
+        )}
         <IconButton label="Delete song" onClick={() => setConfirmDelete(true)}>
           {/* A bin, as on a section's Delete. */}
           <ToolIcon d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
@@ -391,6 +431,7 @@ function useAutosave(id: string, store: EditorStore, isNew: boolean) {
   const pending = useRef<KeyedSong | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cancelled = useRef(false);
+  const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
 
   useEffect(() => {
     // Resolves to whether the song is saved.
@@ -428,6 +469,7 @@ function useAutosave(id: string, store: EditorStore, isNew: boolean) {
         },
       );
     };
+    flushRef.current = flush;
     const unsubscribe = store.subscribe((state, previous) => {
       if (state.song === previous.song) return;
       pending.current = state.song;
@@ -451,6 +493,8 @@ function useAutosave(id: string, store: EditorStore, isNew: boolean) {
   }, [id, store, isNew]);
 
   return {
+    /** Saves what's waiting now; resolves to whether the song is saved. */
+    flush: () => flushRef.current(),
     cancel: () => {
       cancelled.current = true;
       clearTimeout(timer.current);

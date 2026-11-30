@@ -21,14 +21,16 @@ interface Props {
   back?: { to: string; label: string };
   /** In a setlist: the songs before and after, and which one this is ("2 of 5"). */
   steps?: { previous: string | null; next: string | null; position: string };
+  /** Where Edit goes: the song in the editor. No Edit without it. */
+  editTo?: string;
 }
 
 /**
- * A song on a phone: read only, as large as fits the screen, with transpose (and, in a setlist, the previous
+ * A song on a phone: read, as large as fits the screen (Edit opens the editor), with transpose (and, in a setlist, the previous
  * and next song) at the bottom within thumb reach. Transposing here only changes what's shown, never the
  * saved song.
  */
-export function SongReader({ song, notes, back = { to: '/', label: 'Library' }, steps }: Props) {
+export function SongReader({ song, notes, back = { to: '/', label: 'Library' }, steps, editTo }: Props) {
   const [semitones, setSemitones] = useState(0);
   const shown = semitones === 0 ? song : transposeSong(song, semitones);
   // The song's key, or the one its chords point to, moved with the song.
@@ -47,6 +49,11 @@ export function SongReader({ song, notes, back = { to: '/', label: 'Library' }, 
           ‹ {back.label}
         </Link>
         {steps ? <span className="ml-2 text-sm text-muted">{steps.position}</span> : null}
+        {editTo ? (
+          <Link to={editTo} className="float-right -mr-2 inline-flex min-h-11 items-center px-2 font-semibold text-accent">
+            Edit
+          </Link>
+        ) : null}
         <h1 className="mt-1 text-2xl font-semibold">{displayTitle(song)}</h1>
         {song.artist ? <p className="text-muted">{song.artist}</p> : null}
         <div className="mt-5" data-testid="sheet-fit" ref={fontSize.measure}>

@@ -57,7 +57,9 @@ export function App() {
       <ErrorBoundary resetKey={pathname}>
         <Routes>
           <Route path="/" element={<StartPage />} />
-          <Route path="/songs/:id" element={<SongPage />} />
+          {/* Keyed apart, so going between reading and editing reads the song again (as just saved). */}
+          <Route path="/songs/:id" element={<SongPage key="read" />} />
+          <Route path="/songs/:id/edit" element={<SongPage key="edit" editing />} />
           {/* Setlists are for accounts: a guest is asked to sign in. */}
           <Route path="/setlists" element={<SignedInOnly><SetlistsPage /></SignedInOnly>} />
           <Route path="/setlists/:id" element={<SignedInOnly><SetlistPage /></SignedInOnly>} />

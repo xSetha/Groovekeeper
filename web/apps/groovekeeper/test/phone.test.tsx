@@ -76,6 +76,35 @@ describe('on a phone', () => {
     // Nothing was saved.
     await waitFor(async () => expect((await db.songs.get('grace'))?.text).toBe(TEXT));
   });
+
+  it('Edit opens the song in the editor, and Done saves it and goes back to reading', async () => {
+    const user = userEvent.setup();
+    await db.songs.add({ id: 'grace', title: 'Amazing Grace', artist: 'John Newton', key: 'G', text: TEXT, updatedAt: 0, version: 0, dirty: 1 });
+    renderApp('/songs/grace');
+
+    await user.click(await screen.findByRole('link', { name: 'Edit' }));
+    const lyrics = await screen.findByRole('textbox', { name: 'Lyrics' });
+    await user.type(lyrics, '{End}!');
+    // Files and PDFs are made on a bigger screen.
+    expect(screen.queryByRole('button', { name: 'Export PDF' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(await screen.findByText('Amazing grace!')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect((await db.songs.get('grace'))?.text).toContain('Amazing grace!');
+  });
+
+  it('New song opens the editor, and Done on a song left empty goes back to the library without it', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+
+    await user.click(await screen.findByRole('button', { name: '+ New song' }));
+    expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(await screen.findByRole('button', { name: '+ New song' })).toBeInTheDocument();
+    await waitFor(async () => expect(await db.songs.count()).toBe(0));
+  });
 });
 
 describe('Do Re Mi on a phone', () => {

@@ -5,6 +5,13 @@ no version numbers: it updates itself whenever a change is deployed, so everyone
 latest, and each entry here is headed by the day it went live. The desktop app has its own changelog
 in [CHANGELOG.md](../CHANGELOG.md).
 
+## 2026-12-01
+
+### Added
+- Edit songs on a phone: a song still opens to be read, and Edit opens the editor (Done saves it and
+  goes back to reading). New song is in the phone's library too. Importing songs and making PDFs are
+  still for a bigger screen.
+
 ## 2026-11-30
 
 ### Added

@@ -13,7 +13,7 @@ interface Props {
   className?: string;
   /** The song that is open, highlighted in the list. */
   activeId?: string;
-  /** False on a phone, where the library is read only: no importing, and no exporting PDFs. */
+  /** False on a phone: no importing, and no exporting PDFs (New song is still there). */
   canImport?: boolean;
 }
 
@@ -39,12 +39,10 @@ export function LibraryPanel({ className = '', activeId, canImport = true }: Pro
         // Phones zoom into text fields with text under 16px, so the search is smaller only with a mouse.
         className="mt-3 rounded border border-line bg-window px-2 py-1.5 text-base placeholder:text-hint focus:border-accent focus:outline-none pointer-fine:text-sm pointer-coarse:min-h-11"
       />
-      {canImport ? (
-        <button type="button" className="mt-2 self-start rounded px-2.5 py-1.5 text-sm hover:bg-hover pointer-coarse:min-h-11" onClick={newSong}>
-          + New song
-        </button>
-      ) : null}
-      <ul className={`${canImport ? 'mt-1' : 'mt-3'} min-h-0 flex-1 overflow-y-auto`}>
+      <button type="button" className="mt-2 self-start rounded px-2.5 py-1.5 text-sm hover:bg-hover pointer-coarse:min-h-11" onClick={newSong}>
+        + New song
+      </button>
+      <ul className="mt-1 min-h-0 flex-1 overflow-y-auto">
         {shown?.map((song) => (
           <li key={song.id}>
             <Link
