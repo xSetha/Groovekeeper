@@ -75,6 +75,29 @@ namespace SongCreator.Tests
         }
 
         [Fact]
+        public void MergeRemovesAChordOnlyLineWithItsChords()
+        {
+            var verse = AddSection("Verse", "hello", "");
+            verse.Lines[1].WithChord(0, "G").WithChord(6, "D");
+            _document.MergeWithPrevious(verse.Lines[1]);
+
+            var line = Assert.Single(verse.Lines);
+            Assert.Equal("hello", line.Text);
+            Assert.Empty(line.Chords);
+            Assert.Equal(new FocusRequest(line, 5), _focus);
+        }
+
+        [Fact]
+        public void MergeRemovesAChordOnlyFirstLine()
+        {
+            var verse = AddSection("Verse", "", "second");
+            verse.Lines[0].WithChord(0, "G");
+            _document.MergeWithPrevious(verse.Lines[0]);
+
+            Assert.Equal("second", Assert.Single(verse.Lines).Text);
+        }
+
+        [Fact]
         public void MergeKeepsAFirstLineWithLyrics()
         {
             var intro = AddSection("Intro", "a");

@@ -62,17 +62,20 @@ namespace SongCreator.Models
         /// <summary>
         /// Keeps chords attached to their letters when the text is edited at <paramref name="offset"/>.
         /// Call before updating <see cref="Text"/>. Chords past the end of the text are not over a letter,
-        /// so they keep their column (typing lyrics under a chord-only line doesn't push them).
+        /// so they keep their column (typing lyrics under a chord-only line doesn't push them). Chords over letters
+        /// deleted up to the end of the text keep their column too, past the end now: deleting a line's lyrics leaves
+        /// its chords where they were.
         /// </summary>
         public void ApplyTextChange(int offset, int removed, int added)
         {
+            bool toEnd = offset + removed >= Text.Length;
             foreach (var chord in Chords)
             {
                 if (chord.Position >= Text.Length)
                     continue;
                 if (chord.Position >= offset + removed)
                     chord.Position += added - removed;
-                else if (chord.Position > offset)
+                else if (chord.Position > offset && !toEnd)
                     chord.Position = offset;
             }
         }

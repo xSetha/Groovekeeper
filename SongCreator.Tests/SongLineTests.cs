@@ -39,6 +39,22 @@ namespace SongCreator.Tests
         }
 
         [Fact]
+        public void DeletingAllTheLyricsLeavesTheChordsWhereTheyWere()
+        {
+            var line = new SongLine("hello world").WithChord(0, "C").WithChord(6, "G").WithChord(9, "D");
+            line.ApplyTextChange(0, 11, 0);
+            Assert.Equal([0, 6, 9], Positions(line));
+        }
+
+        [Fact]
+        public void DeletingTheLyricsToTheEndLeavesTheirChordsWhereTheyWere()
+        {
+            var line = new SongLine("hello world").WithChord(0, "C").WithChord(7, "G");
+            line.ApplyTextChange(5, 6, 0);
+            Assert.Equal([0, 7], Positions(line));
+        }
+
+        [Fact]
         public void ChordsPastTheTextKeepTheirColumn()
         {
             var line = new SongLine("").WithChord(0, "Dm").WithChord(4, "Gm");

@@ -6,6 +6,11 @@ version's section here becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+### Fixed
+- Deleting a line's lyrics (or the end of them) no longer piles their chords up at the start of the
+  line: the chords stay where they were. Backspace on a line with chords and no lyrics now deletes
+  the line with its chords, instead of moving them onto the end of the line above.
+
 ## [1.3.0] - 2026-10-10
 
 ### Added

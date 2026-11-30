@@ -383,9 +383,10 @@ namespace SongCreator.ViewModels
         }
 
         /// <summary>
-        /// Backspace at the start of a line: joins it onto the previous line, or removes it if it's an empty first line.
-        /// A section's only line goes too, which leaves the section empty (its heading alone); the caret goes to the end
-        /// of the line before it in the song, or to the start of the one after.
+        /// Backspace at the start of a line: joins it onto the previous line, or removes it if it has no lyrics (its
+        /// chords go with it: joined on, they would land past the previous line's lyrics). A section's only line goes
+        /// too, which leaves the section empty (its heading alone); the caret goes to the end of the line before it in
+        /// the song, or to the start of the one after.
         /// </summary>
         public void MergeWithPrevious(SongLine line) => Edit(() => Merge(line));
 
@@ -394,7 +395,7 @@ namespace SongCreator.ViewModels
             var section = SectionOf(line);
             int index = section.Lines.IndexOf(line);
 
-            if (index > 0)
+            if (index > 0 && line.Text.Length > 0)
             {
                 var previous = section.Lines[index - 1];
                 int caret = previous.Text.Length;
@@ -402,7 +403,13 @@ namespace SongCreator.ViewModels
                 section.Lines.Remove(line);
                 Focus(previous, caret);
             }
-            else if (line.Text.Length == 0 && line.Chords.Count == 0)
+            else if (index > 0)
+            {
+                section.Lines.Remove(line);
+                var previous = section.Lines[index - 1];
+                Focus(previous, previous.Text.Length);
+            }
+            else if (line.Text.Length == 0)
             {
                 var all = Song.Sections.SelectMany(s => s.Lines).ToList();
                 int at = all.IndexOf(line);
