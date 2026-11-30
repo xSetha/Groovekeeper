@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -13,6 +14,7 @@ using SongCreator.Controls;
 using SongCreator.IO;
 using SongCreator.Models;
 using SongCreator.Music;
+using SongCreator.Services;
 using SongCreator.Themes;
 using SongCreator.ViewModels;
 using SongCreator.Views;
@@ -162,6 +164,14 @@ namespace SongCreator
         {
             if (_viewModel.IsEditingSong && Document.Selection != null)
             {
+                // Copy and cut take the chords too, as chords over lyrics.
+                if (e.Key is Key.C or Key.X && Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    if (CopyToClipboard(Document.SelectionText()) && e.Key == Key.X)
+                        Document.DeleteSelection();
+                    e.Handled = true;
+                    return;
+                }
                 if (e.Key is Key.Delete or Key.Back)
                 {
                     Document.DeleteSelection();
@@ -186,6 +196,9 @@ namespace SongCreator
                     break;
                 case Key.F or Key.H when !shift:
                     Find_Click(sender, e);
+                    break;
+                case Key.V when shift && FindAncestor<SongLineControl>(Keyboard.FocusedElement as DependencyObject) is { } control:
+                    PasteChords(LineOf(control));
                     break;
                 default:
                     return;
@@ -558,6 +571,41 @@ namespace SongCreator
 
         private void Line_PasteLinesRequested(object? sender, PastedLines pasted) =>
             Document.PasteLines(LineOf(sender), pasted.Caret, pasted.Text);
+
+        private void Line_PasteChordsRequested(object? sender, EventArgs e) => PasteChords(LineOf(sender));
+
+        /// <summary>Puts the copied lines' chords on <paramref name="line"/> and the lines after it, keeping their lyrics.</summary>
+        private void PasteChords(SongLine line)
+        {
+            string text;
+            try
+            {
+                text = Clipboard.ContainsText() ? Clipboard.GetText() : "";
+            }
+            catch (ExternalException)
+            {
+                Dialogs.Notify(NotificationKind.Error, "Couldn't paste", "Another app is using the clipboard. Try again.");
+                return;
+            }
+            Document.PasteChords(line, text);
+        }
+
+        /// <summary>Puts <paramref name="text"/> on the clipboard; false if there was none or another app held it.</summary>
+        private bool CopyToClipboard(string? text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return false;
+            try
+            {
+                Clipboard.SetText(text);
+                return true;
+            }
+            catch (ExternalException)
+            {
+                Dialogs.Notify(NotificationKind.Error, "Couldn't copy", "Another app is using the clipboard. Try again.");
+                return false;
+            }
+        }
 
         // ---- Focus ----
 

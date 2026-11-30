@@ -12,14 +12,19 @@
                    Opacity="0.4" Visibility="Collapsed" IsHitTestVisible="False" />
 
         <!-- Chord lane: a click types a chord above the letter under the mouse, whose column is highlighted -->
-        <Canvas x:Name="Lane" Grid.Row="0" Background="Transparent" Cursor="IBeam"
-                ContextMenuOpening="Lane_ContextMenuOpening"
+        <!-- It takes the keyboard too: after a chord is placed, arrows move along the lane and typing starts the next chord -->
+        <Canvas x:Name="Lane" Grid.Row="0" Background="Transparent" Cursor="IBeam" Focusable="True"
+                KeyboardNavigation.IsTabStop="False" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Chords"
+                ContextMenuOpening="Lane_ContextMenuOpening" PreviewKeyDown="Lane_PreviewKeyDown"
+                TextInput="Lane_TextInput" GotKeyboardFocus="Lane_GotKeyboardFocus" LostKeyboardFocus="Lane_LostKeyboardFocus"
                 MouseMove="Lane_MouseMove" MouseLeave="Lane_MouseLeave" MouseLeftButtonDown="Lane_MouseLeftButtonDown">
             <Rectangle x:Name="ColumnGhost" Height="20" Canvas.Top="1" RadiusX="2" RadiusY="2"
                        Fill="{DynamicResource ColumnHighlight}" Visibility="Collapsed" IsHitTestVisible="False" />
             <Canvas.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="Add note here" Click="AddNote_Click" />
+                    <Separator />
+                    <MenuItem Header="Paste chords" InputGestureText="Ctrl+Shift+V" Click="PasteChords_Click" />
                 </ContextMenu>
             </Canvas.ContextMenu>
         </Canvas>
@@ -55,6 +60,7 @@
                     <MenuItem Command="ApplicationCommands.Cut" />
                     <MenuItem Command="ApplicationCommands.Copy" />
                     <MenuItem Command="ApplicationCommands.Paste" />
+                    <MenuItem Header="Paste chords" InputGestureText="Ctrl+Shift+V" Click="PasteChords_Click" />
                 </ContextMenu>
             </TextBox.ContextMenu>
         </TextBox>

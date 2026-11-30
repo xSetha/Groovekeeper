@@ -325,6 +325,7 @@
                                                                                           MergeRequested="Line_MergeRequested"
                                                                                           MoveFocusRequested="Line_MoveFocusRequested"
                                                                                           PasteLinesRequested="Line_PasteLinesRequested"
+                                                                                          PasteChordsRequested="Line_PasteChordsRequested"
                                                                                       AddNoteRequested="AddNoteHere_Click" />
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>

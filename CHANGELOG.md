@@ -7,10 +7,19 @@ version's section here becomes the text of its GitHub release.
 ## [Unreleased]
 
 ### Added
+- Copying lyrics (Ctrl+C or Ctrl+X, in one line or selected across lines) takes the chords above them
+  too, chord-only lines included, and pasting puts them back. To reuse chords on lines that already
+  have their lyrics, such as a second verse, press Ctrl+Shift+V (or right-click → Paste chords): the
+  copied chords go on that line and the lines below it, and their lyrics stay.
 - Import from Web reads Chordify's chord grid: open the song's page and press Import, and you get the
   chord changes in order, with the title and artist. A loop of chords played again and again is
   written once, with how many times it plays under it (`×8`), and the chords between loops go up to
   eight to a line. Chords without lyrics selected on other sites come in the same way.
+
+### Changed
+- After you type a chord and press Enter, you stay in the chord row, just past the chord, to type the
+  next one. Left and Right move along the row, Delete and Backspace remove a chord, Enter changes the
+  chord under the highlight, and Down or Esc goes back to the lyrics.
 
 ### Fixed
 - Deleting a line's lyrics (or the end of them) no longer piles their chords up at the start of the

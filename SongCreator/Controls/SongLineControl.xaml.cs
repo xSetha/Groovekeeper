@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -31,6 +32,9 @@ namespace SongCreator.Controls
         public event EventHandler<int>? MoveFocusRequested;
         public event EventHandler<PastedLines>? PasteLinesRequested;
 
+        /// <summary>"Paste chords" was chosen from the line's menu.</summary>
+        public event EventHandler? PasteChordsRequested;
+
         /// <summary>"Add note here" was chosen from the line's menu; the window knows where the menu was opened.</summary>
         public event EventHandler? AddNoteRequested;
 
@@ -45,6 +49,7 @@ namespace SongCreator.Controls
         private bool _dragging;
 
         private int? _chordColumn;   // where the chord box types a chord, while it is open
+        private int _laneCaret;      // where the keyboard is in the chord lane, while the lane has the focus
 
         public SongLineControl()
         {
@@ -64,9 +69,11 @@ namespace SongCreator.Controls
                     LyricBox.BringIntoView(caret);
             };
             DataObject.AddPastingHandler(LyricBox, OnPaste);
+            CommandManager.AddPreviewExecutedHandler(LyricBox, LyricBox_PreviewExecuted);
         }
 
-        public int Caret => LyricBox.CaretIndex;
+        /// <summary>The keyboard's column: in the chord lane while it has the focus, else in the lyrics.</summary>
+        public int Caret => Lane.IsKeyboardFocused ? _laneCaret : LyricBox.CaretIndex;
 
         /// <summary>The song's key, which Roman numerals are counted from.</summary>
         public string SongKey
@@ -372,12 +379,21 @@ namespace SongCreator.Controls
                 ShowColumnGhost(ColumnAt(e.GetPosition(Lane).X));
         }
 
-        private void Lane_MouseLeave(object sender, MouseEventArgs e) => ColumnGhost.Visibility = Visibility.Collapsed;
+        // The highlight goes back to the keyboard's column if the lane has the focus.
+        private void Lane_MouseLeave(object sender, MouseEventArgs e)
+        {
+            if (Lane.IsKeyboardFocused)
+                ShowColumnGhost(_laneCaret);
+            else
+                ColumnGhost.Visibility = Visibility.Collapsed;
+        }
 
         // While the chord box is open, a right-click belongs to it rather than to the lane.
         private void Lane_ContextMenuOpening(object sender, ContextMenuEventArgs e) => e.Handled = _chordColumn != null;
 
         private void AddNote_Click(object sender, RoutedEventArgs e) => AddNoteRequested?.Invoke(this, EventArgs.Empty);
+
+        private void PasteChords_Click(object sender, RoutedEventArgs e) => PasteChordsRequested?.Invoke(this, EventArgs.Empty);
 
         private void Lane_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -386,7 +402,11 @@ namespace SongCreator.Controls
             e.Handled = true;
         }
 
-        private void OpenChordBox(int column, string name)
+        /// <summary>
+        /// Opens the chord box at <paramref name="column"/> showing the chord <paramref name="name"/>, selected; or, with
+        /// <paramref name="typed"/>, showing what was typed with the caret after it.
+        /// </summary>
+        private void OpenChordBox(int column, string name, string? typed = null)
         {
             if (_line == null)
                 return;
@@ -398,13 +418,17 @@ namespace SongCreator.Controls
             ColumnGhost.Visibility = Visibility.Collapsed;
             SetTagsVisibility(column, Visibility.Hidden);
             ChordEditor.Margin = new Thickness(ColumnX(column) - TagPadding - ChordBoxInset, 0, 0, 0);
-            ChordBox.Text = ChordStyle == ChordStyle.Solfege ? NoteNames.ToSolfege(name) : name;   // typed as letters or Do Re Mi
+            _laneCaret = column;
+            ChordBox.Text = typed ?? (ChordStyle == ChordStyle.Solfege ? NoteNames.ToSolfege(name) : name);   // typed as letters or Do Re Mi
             ShowChordError(false);
             ChordEditor.Visibility = Visibility.Visible;
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
             {
                 ChordBox.Focus();
-                ChordBox.SelectAll();
+                if (typed == null)
+                    ChordBox.SelectAll();
+                else
+                    ChordBox.CaretIndex = ChordBox.Text.Length;
             });
         }
 
@@ -436,9 +460,16 @@ namespace SongCreator.Controls
             if (_chordColumn is not int column || e.Key is not (Key.Enter or Key.Escape))
                 return;
             if (e.Key == Key.Escape)
+            {
                 CloseChordBox();
-            if (_chordColumn == null || CommitChordBox())
-                FocusText(column);   // back to the lyrics, under the chord
+                FocusLane(column);
+            }
+            else if (CommitChordBox())
+            {
+                // Stay in the lane, just past the chord, ready for the next one.
+                var chord = _line?.Chords.FirstOrDefault(c => c.Position == column);
+                FocusLane(chord == null ? column : column + Display(chord).Length + 1);
+            }
             e.Handled = true;
         }
 
@@ -463,6 +494,93 @@ namespace SongCreator.Controls
             foreach (var (chord, tag) in _tags)
                 if (chord.Position == column)
                     tag.Visibility = visibility;
+        }
+
+        // ---- The keyboard in the chord lane ----
+
+        private void FocusLane(int column)
+        {
+            _laneCaret = Math.Max(0, column);
+            Lane.Focus();
+            ShowLaneCaret();
+        }
+
+        private void ShowLaneCaret()
+        {
+            ShowColumnGhost(_laneCaret);
+            Lane.BringIntoView(new Rect(ColumnX(_laneCaret), 0, CharWidth, Lane.ActualHeight));
+        }
+
+        private void Lane_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => ShowLaneCaret();
+
+        private void Lane_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            if (!Lane.IsMouseOver)
+                ColumnGhost.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>The chord drawn over <paramref name="column"/>, if any.</summary>
+        private ChordPlacement? ChordOver(int column) =>
+            _line?.Chords.FirstOrDefault(c => column >= c.Position && column < c.Position + Math.Max(1, Display(c).Length));
+
+        private void Lane_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (_line == null)
+                return;
+            switch (e.Key)
+            {
+                case Key.Left:
+                    _laneCaret = Math.Max(0, _laneCaret - 1);
+                    ShowLaneCaret();
+                    break;
+                case Key.Right:
+                    _laneCaret++;
+                    ShowLaneCaret();
+                    break;
+                case Key.Enter:
+                    var chord = ChordOver(_laneCaret);
+                    OpenChordBox(chord?.Position ?? _laneCaret, chord?.Name ?? "");
+                    break;
+                case Key.Delete:
+                    if (ChordOver(_laneCaret) is { } over)
+                        _line.Chords.Remove(over);
+                    break;
+                case Key.Back:
+                    // The chord before the keyboard's column, which is where the caret goes.
+                    if (_line.Chords.Where(c => c.Position < _laneCaret).MaxBy(c => c.Position) is { } before)
+                    {
+                        _line.Chords.Remove(before);
+                        _laneCaret = before.Position;
+                        ShowLaneCaret();
+                    }
+                    break;
+                case Key.Down or Key.Escape:
+                    FocusText(_laneCaret);
+                    break;
+                case Key.Up:
+                    MoveFocusRequested?.Invoke(this, -1);
+                    break;
+                default:
+                    return;
+            }
+            e.Handled = true;
+        }
+
+        // Typing in the lane starts a chord there; a space moves along.
+        private void Lane_TextInput(object sender, TextCompositionEventArgs e)
+        {
+            if (e.Text.Length == 0 || char.IsControl(e.Text[0]))
+                return;
+            if (e.Text == " ")
+            {
+                _laneCaret++;
+                ShowLaneCaret();
+            }
+            else
+            {
+                OpenChordBox(_laneCaret, "", e.Text);
+            }
+            e.Handled = true;
         }
 
         // ---- Moving a chord along its line ----
@@ -521,6 +639,34 @@ namespace SongCreator.Controls
                     e.Handled = true;
                     break;
             }
+        }
+
+        // Copying lyrics takes the chords above them too, as chords over lyrics, so pasting brings them back.
+        private void LyricBox_PreviewExecuted(object sender, ExecutedRoutedEventArgs e)
+        {
+            bool cut = e.Command == ApplicationCommands.Cut;
+            if (_line == null || LyricBox.SelectionLength == 0 || !(cut || e.Command == ApplicationCommands.Copy))
+                return;
+            int start = LyricBox.SelectionStart;
+            int end = start + LyricBox.SelectionLength;
+            var chords = SongDocumentViewModel.ChordsIn(_line, start, end);
+            if (chords.Count == 0)
+                return;   // just lyrics: the text box copies them
+            try
+            {
+                Clipboard.SetText(SongDocumentViewModel.CopyText(_line, start, end));
+            }
+            catch (ExternalException)
+            {
+                return;   // another app holds the clipboard: the text box tries with the lyrics alone
+            }
+            if (cut)
+            {
+                foreach (var chord in chords)
+                    _line.Chords.Remove(chord);
+                LyricBox.SelectedText = "";
+            }
+            e.Handled = true;
         }
 
         private void OnPaste(object sender, DataObjectPastingEventArgs e)

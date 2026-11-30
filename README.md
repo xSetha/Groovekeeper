@@ -25,8 +25,9 @@ The installer isn't code-signed yet, so Windows may warn that it "protected your
 
 **Writing**
 - Lyrics with a chord lane above each line. Chords stay anchored to their letter while you edit.
-- Click the chord lane above a letter and type a chord; Enter places it, Esc cancels. Only real
-  chords are accepted (`Am7`, `D/F#`, `Cmaj9#11`, …): anything else is refused with "Not a chord".
+- Click the chord lane above a letter and type a chord; Enter places it and stays in the lane, just
+  past it, for the next chord (Left/Right move, Delete/Backspace remove, Down or Esc back to the
+  lyrics); Esc cancels. Only real chords are accepted (`Am7`, `D/F#`, `Cmaj9#11`, …): anything else is refused with "Not a chord".
   Double-click a chord to change it (an empty name removes it), drag it sideways to move it,
   right-click to remove it.
 - Sections (`[Verse 1]`, `[Chorus]`, …) that you can rename, duplicate or delete, and move by
@@ -39,6 +40,9 @@ The installer isn't code-signed yet, so Windows may warn that it "protected your
   vertical line marks the edge of the printed page. Notes are kept in the library, not in song
   files, so a song opened from a file is saved to the library before it gets one.
 - Paste a whole song at once, including chords-over-lyrics text copied from chord sites.
+- Copying lyrics takes their chords too, and pasting brings both back. Ctrl+Shift+V (Paste chords)
+  puts copied chords on the line with the caret and the lines below, keeping their lyrics: handy for
+  a second verse.
 - Drag with the mouse to select lyrics across lines, even across sections. Delete or Backspace
   deletes the selection with the chords above it and any section headings inside it, and joins
   what's left of the first and last lines, as in a text editor.
@@ -165,6 +169,8 @@ Other scripts, each run with `powershell -ExecutionPolicy Bypass -File scripts\<
 | Ctrl+Z | Undo |
 | Ctrl+Y, Ctrl+Shift+Z | Redo |
 | Ctrl+F, Ctrl+H | Find and replace (Enter: next match, Esc: close) |
+| Ctrl+C, Ctrl+X | Copy or cut lyrics with their chords |
+| Ctrl+Shift+V | Paste chords onto this line and the ones below |
 | Enter | Split the line at the cursor |
 | Backspace (at line start) | Join with the line above |
 | Up / Down | Move between lines |

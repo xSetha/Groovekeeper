@@ -370,6 +370,94 @@ namespace SongCreator.ViewModels
             Focus(first, caret);
         }
 
+        // ---- Copying with chords ----
+
+        /// <summary>
+        /// The chords above the lyrics from <paramref name="start"/> to <paramref name="end"/>; when the part reaches the
+        /// end of the lyrics, the chords past them count too (a chord-only line has no lyrics under its chords).
+        /// </summary>
+        public static IReadOnlyList<ChordPlacement> ChordsIn(SongLine line, int start, int end)
+        {
+            start = Math.Clamp(start, 0, line.Text.Length);
+            end = Math.Clamp(end, start, line.Text.Length);
+            bool toEnd = end == line.Text.Length;
+            return line.Chords.Where(c => c.Position >= start && (toEnd || c.Position < end)).ToList();
+        }
+
+        /// <summary>
+        /// The lyrics from <paramref name="start"/> to <paramref name="end"/> with their chords on a row above, as in a
+        /// song's text, so pasting brings the chords back; just the lyrics when there are no chords over them.
+        /// </summary>
+        public static string CopyText(SongLine line, int start, int end)
+        {
+            start = Math.Clamp(start, 0, line.Text.Length);
+            end = Math.Clamp(end, start, line.Text.Length);
+            var part = new SongLine(line.Text[start..end]);
+            foreach (var chord in ChordsIn(line, start, end))
+                part.Chords.Add(new ChordPlacement(chord.Position - start, chord.Name));
+            if (part.Chords.Count == 0)
+                return part.Text;
+            string chords = SongTextWriter.ChordLine(part);
+            return part.Text.Length == 0 ? chords : chords + Environment.NewLine + part.Text;
+        }
+
+        /// <summary>
+        /// The selection's lyrics and chords as text (see <see cref="CopyText"/>), with a "[Name]" row where it enters
+        /// another section; null without a selection.
+        /// </summary>
+        public string? SelectionText()
+        {
+            if (Selection is not { } selection)
+                return null;
+            var lines = Song.Sections.SelectMany(s => s.Lines).ToList();
+            int first = lines.IndexOf(selection.Start.Line);
+            int last = lines.IndexOf(selection.End.Line);
+            if (first < 0 || last < 0)
+                return null;
+
+            var rows = new List<string>();
+            for (int i = first; i <= last; i++)
+            {
+                var line = lines[i];
+                if (i > first && SectionOf(line) != SectionOf(lines[i - 1]))
+                    rows.Add($"[{SectionOf(line).Name}]");
+                int start = i == first ? selection.Start.Index : 0;
+                int end = i == last ? selection.End.Index : line.Text.Length;
+                rows.Add(CopyText(line, start, end));
+            }
+            return string.Join(Environment.NewLine, rows);
+        }
+
+        /// <summary>
+        /// Puts the chords of copied lines (chords over lyrics) on <paramref name="line"/> and the lines after it, one
+        /// copied line each, in place of their own chords; their lyrics stay. One undo step.
+        /// </summary>
+        public void PasteChords(SongLine line, string text)
+        {
+            var copied = new Song();
+            var seed = new SongLine();
+            copied.Sections.Add(new Section(""));
+            copied.Sections[0].Lines.Add(seed);
+            new SongDocumentViewModel(copied).PasteLines(seed, 0, text);
+            var source = copied.Sections.SelectMany(s => s.Lines).ToList();
+
+            var lines = Song.Sections.SelectMany(s => s.Lines).ToList();
+            int at = lines.IndexOf(line);
+            if (at < 0 || !source.Any(l => l.Chords.Count > 0))
+                return;
+            Edit(() =>
+            {
+                for (int i = 0; i < source.Count && at + i < lines.Count; i++)
+                {
+                    var target = lines[at + i];
+                    foreach (var chord in target.Chords.ToList())
+                        target.Chords.Remove(chord);
+                    foreach (var chord in source[i].Chords)
+                        target.Chords.Add(new ChordPlacement(chord.Position, chord.Name));
+                }
+            });
+        }
+
         // ---- Line editing ----
 
         public void SplitLine(SongLine line, int caret) => Edit(() => Split(line, caret));

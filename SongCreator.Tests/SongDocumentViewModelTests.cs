@@ -455,6 +455,96 @@ namespace SongCreator.Tests
         }
 
         [Fact]
+        public void CopyingLyricsWithoutChordsCopiesJustTheLyrics()
+        {
+            var line = new SongLine("hello world").WithChord(0, "G");
+            Assert.Equal("world", SongDocumentViewModel.CopyText(line, 6, 11));
+        }
+
+        [Fact]
+        public void CopyingLyricsTakesTheChordsAboveThemShiftedToTheStart()
+        {
+            var line = new SongLine("hello world").WithChord(0, "G").WithChord(6, "Em").WithChord(9, "C");
+            Assert.Equal($"Em C{Environment.NewLine}world", SongDocumentViewModel.CopyText(line, 6, 11));
+            Assert.Equal($"G{Environment.NewLine}hello", SongDocumentViewModel.CopyText(line, 0, 5));
+        }
+
+        [Fact]
+        public void CopyingToTheEndOfTheLyricsTakesTheChordsPastThem()
+        {
+            var line = new SongLine("hi").WithChord(0, "G").WithChord(6, "D");
+            Assert.Equal($"G     D{Environment.NewLine}hi", SongDocumentViewModel.CopyText(line, 0, 2));
+            Assert.Equal("G     D", SongDocumentViewModel.CopyText(new SongLine().WithChord(0, "G").WithChord(6, "D"), 0, 0));
+        }
+
+        [Fact]
+        public void CopyingASelectionTakesChordOnlyLinesAndHeadings()
+        {
+            var verse = AddSection("Verse", "", "one two");
+            verse.Lines[0].WithChord(0, "G").WithChord(4, "C");
+            verse.Lines[1].WithChord(4, "D");
+            var chorus = AddSection("Chorus", "la la");
+            chorus.Lines[0].WithChord(3, "Em");
+
+            _document.Select(At(verse.Lines[0], 0), At(chorus.Lines[0], 2));
+
+            Assert.Equal(string.Join(Environment.NewLine, "G   C", "    D", "one two", "[Chorus]", "la"), _document.SelectionText());
+        }
+
+        [Fact]
+        public void PastingCopiedLinesBringsTheirChordsBack()
+        {
+            var verse = AddSection("Verse", "one two");
+            verse.Lines[0].WithChord(4, "D");
+            var blank = AddSection("Chorus", "");
+
+            _document.PasteLines(blank.Lines[0], 0, SongDocumentViewModel.CopyText(verse.Lines[0], 0, 7));
+
+            var pasted = _song.Sections[1].Lines.Single();
+            Assert.Equal("one two", pasted.Text);
+            Assert.Equal([(4, "D")], pasted.Chords.Select(c => (c.Position, c.Name)));
+        }
+
+        [Fact]
+        public void PastingChordsPutsThemOnTheLinesBelowAndKeepsTheirLyrics()
+        {
+            var verse2 = AddSection("Verse 2", "new words", "more words", "last");
+            verse2.Lines[1].WithChord(0, "A");
+            verse2.Lines[2].WithChord(0, "B");
+            string copied = string.Join(Environment.NewLine, "G   C", "old words", "old lyrics");   // the second line had no chords
+
+            _document.PasteChords(verse2.Lines[0], copied);
+
+            Assert.Equal(["new words", "more words", "last"], verse2.Lines.Select(l => l.Text));
+            Assert.Equal([(0, "G"), (4, "C")], verse2.Lines[0].Chords.Select(c => (c.Position, c.Name)));
+            Assert.Empty(verse2.Lines[1].Chords);
+            Assert.Equal([(0, "B")], verse2.Lines[2].Chords.Select(c => (c.Position, c.Name)));
+        }
+
+        [Fact]
+        public void PastingChordsIsOneUndoStep()
+        {
+            var verse = AddSection("Verse", "one", "two");
+            _document.History.Commit();
+
+            _document.PasteChords(verse.Lines[0], string.Join(Environment.NewLine, "G", "a", "D", "b"));
+            _document.History.Undo();
+
+            Assert.All(_song.Sections[0].Lines, line => Assert.Empty(line.Chords));
+        }
+
+        [Fact]
+        public void PastingTextWithoutChordsAsChordsChangesNothing()
+        {
+            var verse = AddSection("Verse", "one");
+            verse.Lines[0].WithChord(0, "G");
+
+            _document.PasteChords(verse.Lines[0], "just words");
+
+            Assert.Equal([(0, "G")], verse.Lines[0].Chords.Select(c => (c.Position, c.Name)));
+        }
+
+        [Fact]
         public void ASelectionOfLinesThatAreGoneDeletesNothing()
         {
             var verse = AddSection("Verse", "one", "two");
