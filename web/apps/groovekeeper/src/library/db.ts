@@ -30,7 +30,7 @@ export interface SongNote {
   /** Where its top is in the editor, in pixels from the top of the song's sections. */
   top: number;
   /**
-   * What its top was over the last time the editor laid the song out, for the PDF and the phone: the index
+   * What its top was over the last time the editor laid the song out, for the PDF: the index
    * of a line among the song's lines plus how far down towards the next (3.5 is halfway between lines 3 and 4).
    */
   printRow: number;

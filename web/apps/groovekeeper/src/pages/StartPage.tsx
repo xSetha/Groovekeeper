@@ -45,7 +45,7 @@ export function StartPage() {
   );
 
   if (phone) {
-    // On a phone the start page is the library: songs open to be read, and Edit or New song opens the editor.
+    // On a phone the start page is the library; songs open in the editor, as on a bigger screen.
     return (
       <main className="flex min-h-0 flex-1 flex-col gap-3 p-4">
         <LibraryPanel canImport={false} className="min-h-0 flex-1" />

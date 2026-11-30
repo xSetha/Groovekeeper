@@ -1,6 +1,6 @@
 import { parseSongText } from '@groovekeeper/core';
 import { describe, expect, it } from 'vitest';
-import { rowAt, topAt } from '../src/components/notes';
+import { rowAt } from '../src/components/notes';
 import { addNote, deleteNote, finishNote, moveNote, setNoteText, withIds, withPrintRows } from '../src/editor/edit';
 
 // Three lines, 40px apart and 30px tall.
@@ -21,11 +21,6 @@ describe('where a note floats', () => {
     expect(rowAt(LINES, 85)).toBe(-0.5);
     expect(rowAt(LINES, 240)).toBe(4);
     expect(rowAt([], 50)).toBe(0);
-  });
-
-  it('finds the same spot again on lines laid out at another size', () => {
-    const bigger = LINES.map((line) => ({ top: line.top * 2, height: line.height * 2 }));
-    for (const top of [85, 100, 120, 150, 240]) expect(topAt(bigger, rowAt(LINES, top))).toBe(top * 2);
   });
 });
 

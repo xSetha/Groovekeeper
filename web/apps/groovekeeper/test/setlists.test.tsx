@@ -158,7 +158,7 @@ describe('a setlist on a phone', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('plays the songs in order, each as it is written', async () => {
+  it('opens each song in the editor, with the previous and next song at hand', async () => {
     const user = userEvent.setup();
     await db.setlists.add(setlist([entry('1', 'grace'), entry('2', 'house')]));
     renderAt('/setlists/gig');
@@ -166,14 +166,14 @@ describe('a setlist on a phone', () => {
     expect(screen.queryByRole('button', { name: 'New setlist' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('link', { name: /Amazing Grace/ }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Amazing Grace' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Amazing Grace');
     expect(screen.getByText('1 of 2')).toBeInTheDocument();
-    expect(screen.getByTestId('song-key')).toHaveTextContent('G');
-    expect(screen.getByText('C')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Friday gig' })).toHaveAttribute('href', '/setlists/gig');
+    expect(screen.queryByRole('link', { name: 'Previous song' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Next song' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'House of the Rising Sun' })).toBeInTheDocument();
-    expect(screen.getByTestId('song-key')).toHaveTextContent('Am');   // the key its chords point to
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('House of the Rising Sun');
+    expect(screen.getByText('2 of 2')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Next song' })).not.toBeInTheDocument();
   });
 });

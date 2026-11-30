@@ -8,8 +8,9 @@ in [CHANGELOG.md](../CHANGELOG.md).
 ## 2026-12-01
 
 ### Added
-- Edit songs on a phone: a song still opens to be read, and Edit opens the editor (Done saves it and
-  goes back to reading). New song is in the phone's library too. Importing songs and making PDFs are
+- Edit songs on a phone: songs open in the editor, the same view as on a computer, from the library
+  and from a setlist (with ‹ › for the previous and next song of the setlist). The separate reading
+  view is gone. New song is in the phone's library too; importing songs, song files and PDFs are
   still for a bigger screen.
 
 ## 2026-11-30

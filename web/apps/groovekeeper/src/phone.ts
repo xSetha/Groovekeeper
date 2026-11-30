@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * A phone: a touch screen that is narrow, or short when the phone is turned sideways. Tablets and computers
- * aren't phones. On a phone songs open in a reading view, with Edit for the editor; importing and PDFs are
- * left to a bigger screen.
+ * aren't phones. On a phone importing, song files and PDFs are left to a bigger screen, and a setlist is a
+ * list to play from.
  */
 export const PHONE_QUERY = '(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 500px)';
 

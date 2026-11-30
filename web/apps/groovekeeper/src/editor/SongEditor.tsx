@@ -11,6 +11,7 @@ import { download, songFile, type SongFormat } from '../library/files';
 import { deleteSong, saveSong } from '../library/library';
 import { toastFailure } from '../library/limits';
 import { useNewSong } from '../navigation';
+import { useIsPhone } from '../phone';
 import { saveBeforeLeaving } from '../saving';
 import { EDITOR_TEXT, useSetting } from '../settings';
 import { holdOpenSong } from '../sync/account';
@@ -34,15 +35,21 @@ interface Props {
   notes?: SongNote[];
   /** A song just made with New song: if it's left without anything in it, it's removed again. */
   isNew?: boolean;
-  /**
-   * On a phone: where Done goes once the song is saved (its reading view). The editor is then only for
-   * editing: files and PDFs are made on a bigger screen.
-   */
-  doneTo?: string;
+  /** Where "←" goes, when not the library: the setlist the song is played from. */
+  back?: { to: string; label: string };
+  /** In a setlist: the songs before and after, and which one this is ("2 of 5"). */
+  steps?: Steps;
+}
+
+/** A setlist's previous and next song (null at either end), and which one this is. */
+export interface Steps {
+  previous: string | null;
+  next: string | null;
+  position: string;
 }
 
 /** The song editor: lyrics with their chord rows, and the song's toolbar. Saves as you go. */
-export function SongEditor({ id, initial, notes = [], isNew = false, doneTo }: Props) {
+export function SongEditor({ id, initial, notes = [], isNew = false, back, steps }: Props) {
   // The song as stored, so the editor shows what the PDF and the other devices get (New song stores the template).
   const [store] = useState(() => createEditorStore(withIds(initial, notes)));
   const save = useAutosave(id, store, isNew);
@@ -57,7 +64,8 @@ export function SongEditor({ id, initial, notes = [], isNew = false, doneTo }: P
         id={id}
         onDelete={save.cancel}
         onDeleteFailed={save.resume}
-        done={doneTo === undefined ? undefined : { to: doneTo, isNew, save: save.flush }}
+        back={back}
+        steps={steps}
       />
       <EditorBody />
     </EditorContext>
@@ -214,15 +222,17 @@ function DropLine() {
   );
 }
 
-/** Done, on a phone: saves the song, then goes to `to`; a new song left empty goes (and is removed) instead. */
-interface Done {
-  to: string;
-  isNew: boolean;
-  save: () => Promise<boolean>;
+interface ToolbarProps {
+  id: string;
+  onDelete: () => void;
+  onDeleteFailed: () => void;
+  back?: { to: string; label: string };
+  steps?: Steps;
 }
 
-function Toolbar(props: { id: string; onDelete: () => void; onDeleteFailed: () => void; done?: Done }) {
-  const { id, onDelete, onDeleteFailed, done } = props;
+function Toolbar({ id, onDelete, onDeleteFailed, back, steps }: ToolbarProps) {
+  // Song files and PDFs are made on a bigger screen.
+  const phone = useIsPhone();
   const store = useEditorStore();
   const navigate = useNavigate();
   const newSong = useNewSong();
@@ -244,31 +254,20 @@ function Toolbar(props: { id: string; onDelete: () => void; onDeleteFailed: () =
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-toolbar px-4 py-1.5 text-sm">
-      {done ? (
-        <button
-          type="button"
-          className="min-h-11 rounded bg-accent-fill px-3 font-semibold text-on-accent"
-          onClick={() => {
-            if (done.isNew && !hasContent(store.getState().song)) {
-              navigate('/');
-              return;
-            }
-            // Only once it's saved: the reading view reads the song from the library.
-            void done.save().then((saved) => saved && navigate(done.to));
-          }}
-        >
-          Done
-        </button>
+      <Link to={back?.to ?? '/'} className={`py-1.5 text-muted hover:text-fg ${back ? '' : 'lg:hidden'}`}>
+        ← {back?.label ?? 'Library'}
+      </Link>
+      {steps ? (
+        <span className="flex items-center gap-1">
+          <StepLink to={steps.previous} label="Previous song">‹</StepLink>
+          <span className="text-muted">{steps.position}</span>
+          <StepLink to={steps.next} label="Next song">›</StepLink>
+        </span>
       ) : (
-        <>
-          <Link to="/" className="py-1.5 text-muted hover:text-fg lg:hidden">
-            ← Library
-          </Link>
-          {/* Beside the library panel on a wide screen; here where the panel is hidden. */}
-          <span className="lg:hidden">
-            <ToolButton onClick={newSong}>New song</ToolButton>
-          </span>
-        </>
+        // Beside the library panel on a wide screen; here where the panel is hidden.
+        <span className="lg:hidden">
+          <ToolButton onClick={newSong}>New song</ToolButton>
+        </span>
       )}
       <span className="flex items-center gap-1">
         <ToolButton disabled={!canUndo} onClick={undo}>Undo</ToolButton>
@@ -299,7 +298,7 @@ function Toolbar(props: { id: string; onDelete: () => void; onDeleteFailed: () =
         </select>
       </label>
       <span className="ml-auto flex items-center gap-1">
-        {done ? null : (
+        {phone ? null : (
           <>
             <IconButton
               label="Save as file"
@@ -431,7 +430,6 @@ function useAutosave(id: string, store: EditorStore, isNew: boolean) {
   const pending = useRef<KeyedSong | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cancelled = useRef(false);
-  const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
 
   useEffect(() => {
     // Resolves to whether the song is saved.
@@ -469,7 +467,6 @@ function useAutosave(id: string, store: EditorStore, isNew: boolean) {
         },
       );
     };
-    flushRef.current = flush;
     const unsubscribe = store.subscribe((state, previous) => {
       if (state.song === previous.song) return;
       pending.current = state.song;
@@ -493,8 +490,6 @@ function useAutosave(id: string, store: EditorStore, isNew: boolean) {
   }, [id, store, isNew]);
 
   return {
-    /** Saves what's waiting now; resolves to whether the song is saved. */
-    flush: () => flushRef.current(),
     cancel: () => {
       cancelled.current = true;
       clearTimeout(timer.current);
@@ -504,4 +499,18 @@ function useAutosave(id: string, store: EditorStore, isNew: boolean) {
       cancelled.current = false;
     },
   };
+}
+
+/** A setlist's previous or next song; greyed out at either end. */
+function StepLink({ to, label, children }: { to: string | null; label: string; children: string }) {
+  const style = 'inline-flex min-w-9 items-center justify-center rounded px-2 py-1 text-lg pointer-coarse:min-h-11';
+  return to ? (
+    <Link to={to} aria-label={label} className={`${style} hover:bg-hover`}>
+      {children}
+    </Link>
+  ) : (
+    <span aria-hidden="true" className={`${style} text-hint`}>
+      {children}
+    </span>
+  );
 }

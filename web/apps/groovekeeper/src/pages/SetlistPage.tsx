@@ -55,7 +55,7 @@ interface Loaded {
   songs: SetlistSong[];
 }
 
-/** On a phone: the songs in order; each opens in the reading view. */
+/** On a phone: the songs in order; each opens in the editor, with the previous and next song at hand. */
 function SetlistToPlay({ setlist, songs }: Loaded) {
   const style = useSetting('chords');
   return (
